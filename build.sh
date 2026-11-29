@@ -322,10 +322,20 @@ if [ "$KSU" = "KSUN" ]; then
 fi
 
 if susfs_included; then
+    if ! grep -rq "#define SUSFS_LOGI_RL" ./include/linux/; then
+        python3 -c '
+p = "./fs/susfs.c"
+s = open(p).read()
+macro = "#ifndef SUSFS_LOGI_RL\n#define SUSFS_LOGI_RL(fmt, ...) pr_info_ratelimited(\"susfs:[%u][%d][%s] \" fmt, current_uid().val, current->pid, __func__, ##__VA_ARGS__)\n#endif\n"
+open(p, "w").write(macro + s)
+'
+    fi
+    log "=== DEBUG: SUSFS_LOGI_RL check ==="
+    head -n 5 ./fs/susfs.c
+
     SUSFS_VERSION=$(grep -E '^#define SUSFS_VERSION' ./include/linux/susfs.h | cut -d' ' -f3 | sed 's/"//g')
     OPT_MODS+=" / SuSFS v$SUSFS_VERSION"
 fi
-
 echo "SUSFS_VERSION=$OPT_MODS" >> $GITHUB_ENV
 
 # Replace Placeholder in zip name
